@@ -1,0 +1,36 @@
+services:
+  api:
+    build: .
+    container_name: vaultledger-api
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Single-node replica set so MongoDB transactions work locally
+      MONGO_URI: mongodb://mongo:27017/vaultledger?replicaSet=rs0&directConnection=true
+      JWT_SECRET: ${JWT_SECRET:-dev-only-access-secret}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-only-refresh-secret}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    container_name: vaultledger-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: |
+        mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate() }"
+      interval: 5s
+      timeout: 10s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
